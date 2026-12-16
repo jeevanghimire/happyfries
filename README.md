@@ -1,36 +1,159 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HappyFries - Spin & Win Discounts! 🍟
 
-## Getting Started
+A fun, interactive web application where users enter their phone number and email, spin a wheel, and win discounts from 5% to 50% off. Built with Next.js 15, React 19, Tailwind CSS 4, and Supabase.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- 🎰 **Interactive Spin Wheel** - Beautiful animated wheel with weighted probabilities
+- 📱 **Phone + Email Login** - Collect both phone number and email (Gmail preferred)
+- 💾 **Supabase Database** - Persistent storage for user data, spins, and won discounts
+- 🏆 **Discount History** - Users can view all their won discounts with dates
+- 🎨 **Brand Themed** - Custom HappyFries color palette (warm yellows, oranges, reds)
+- 📱 **Mobile Responsive** - Works perfectly on all devices
+- ⚡ **Fast & Modern** - Built with Next.js 15 App Router and React 19
+
+## Quick Start
+
+### 1. Set up Supabase
+
+1. Go to [supabase.com](https://supabase.com) and create a FREE account
+2. Create a new project
+3. Go to **Settings > API** and copy:
+   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon` public key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `service_role` key (keep secret!) → `SUPABASE_SERVICE_ROLE_KEY`
+4. Go to **SQL Editor** and run the SQL from `SUPABASE_SETUP.sql`
+
+### 2. Configure Environment
+
+Copy `.env.local` and fill in your Supabase credentials:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Install & Run
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+# Install dependencies
+npm install
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Run development server
+npm run dev
+```
 
-## Learn More
+Open [http://localhost:3000](http://localhost:3000) to see the app.
 
-To learn more about Next.js, take a look at the following resources:
+## Project Structure
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+happyfries/
+├── public/
+│   └── happy-fries-logo.jpg      # Brand logo
+├── src/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── login/route.ts    # Login API (phone + email)
+│   │   │   ├── spin/route.ts     # Spin wheel API
+│   │   │   └── admin/numbers/route.ts  # Admin API
+│   │   ├── globals.css           # Global styles + brand theme
+│   │   ├── layout.tsx            # Root layout
+│   │   └── page.tsx              # Home page
+│   ├── components/
+│   │   ├── GamePage.tsx          # Main game component
+│   │   ├── LoginForm.tsx         # Phone + email login form
+│   │   └── SpinWheel.tsx         # Animated spin wheel
+│   └── lib/
+│       ├── supabase.ts           # Supabase client & functions
+│       └── utils.ts              # Utility functions
+├── SUPABASE_SETUP.sql            # Database schema
+├── .env.local                    # Environment variables
+└── package.json
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Database Schema
 
-## Deploy on Vercel
+The `phone_numbers` table stores:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | UUID | Primary key |
+| `phone_number` | TEXT | Unique phone number |
+| `email` | TEXT | User's email (nullable) |
+| `created_at` | TIMESTAMPTZ | Account creation time |
+| `spins_used` | INTEGER | Total spins used |
+| `last_spin_at` | TIMESTAMPTZ | Last spin timestamp |
+| `discounts_won` | INTEGER[] | Array of discount percentages won |
+| `updated_at` | TIMESTAMPTZ | Last update timestamp |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Wheel Probabilities
+
+| Discount | Weight | Probability |
+|----------|--------|-------------|
+| 5% | 20 | ~20% |
+| 10% | 20 | ~20% |
+| 15% | 15 | ~15% |
+| 20% | 15 | ~15% |
+| 25% | 10 | ~10% |
+| 30% | 8 | ~8% |
+| 35% | 5 | ~5% |
+| 40% | 4 | ~4% |
+| 45% | 2 | ~2% |
+| 50% | 1 | ~1% |
+
+## Admin Access
+
+View all registered users and their discounts:
+
+```
+GET /api/admin/numbers?secret=happyfries-admin-2024
+```
+
+Change the `ADMIN_SECRET` in `.env.local` for production.
+
+## Brand Colors
+
+The app uses a custom HappyFries color palette:
+
+- **Light Yellow**: `#FEF08A` (5% segment)
+- **Yellow**: `#FDE047` (10% segment)
+- **Gold**: `#FACC15` (15% segment)
+- **Amber**: `#F59E0B` (20% segment, primary brand)
+- **Orange**: `#F97316` (25% segment)
+- **Light Orange**: `#FB923C` (30% segment)
+- **Red**: `#EF4444` (35% segment)
+- **Light Red**: `#F87171` (40% segment)
+- **Dark Red**: `#DC2626` (45% segment)
+- **Deep Red**: `#B91C1C` (50% segment)
+
+## Deployment
+
+### Vercel (Recommended)
+
+1. Push to GitHub
+2. Import project in Vercel
+3. Add environment variables in Vercel dashboard
+4. Deploy!
+
+### Docker
+
+```dockerfile
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+EXPOSE 3000
+CMD ["npm", "start"]
+```
+
+## License
+
+MIT License - feel free to use for your own projects!
+
+---
+
+Built with ❤️ for HappyFries
