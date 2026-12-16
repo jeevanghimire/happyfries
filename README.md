@@ -1,16 +1,17 @@
 # HappyFries - Spin & Win Discounts! 🍟
 
-A fun, interactive web application where users enter their phone number and email, spin a wheel, and win discounts from 5% to 50% off. Built with Next.js 15, React 19, Tailwind CSS 4, and Supabase.
+A one-spin discount wheel where visitors register with a Nepali mobile number and a Gmail address, then spin once to win a discount from 5% to 50% off. Built with Next.js 16, React 19, Tailwind CSS 4, and Supabase.
 
 ## Features
 
-- 🎰 **Interactive Spin Wheel** - Beautiful animated wheel with weighted probabilities
-- 📱 **Phone + Email Login** - Collect both phone number and email (Gmail preferred)
-- 💾 **Supabase Database** - Persistent storage for user data, spins, and won discounts
-- 🏆 **Discount History** - Users can view all their won discounts with dates
-- 🎨 **Brand Themed** - Custom HappyFries color palette (warm yellows, oranges, reds)
-- 📱 **Mobile Responsive** - Works perfectly on all devices
-- ⚡ **Fast & Modern** - Built with Next.js 15 App Router and React 19
+- 🎰 **One-spin wheel** - Each registered phone + Gmail pair gets exactly one spin
+- 📱 **Nepali phone + Gmail registration** - 10-digit mobile (97/98) and @gmail.com only
+- 💾 **Supabase database** - `participants` table, RLS enabled, server secret key only
+- 🎯 **Exact landing** - The wheel spins for 5 seconds only after the server assigns the discount, then stops with the pointer on the assigned segment
+- 🔒 **Guarded spin page** - `/spin` requires a signed HttpOnly participant cookie
+- 🛠️ **Admin winners view** - `/admin` password-gated ledger of winners (read-only)
+- 🎨 **Brand themed** - Custom HappyFries color palette (warm yellows, oranges, reds), Lucide icons
+- 📱 **Mobile responsive**
 
 ## Quick Start
 
@@ -20,8 +21,7 @@ A fun, interactive web application where users enter their phone number and emai
 2. Create a new project
 3. Go to **Settings > API** and copy:
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon` public key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `service_role` key (keep secret!) → `SUPABASE_SERVICE_ROLE_KEY`
+   - `service_role` key (keep secret!) → `SUPABASE_SECRET_KEY`
 4. Go to **SQL Editor** and run the SQL from `SUPABASE_SETUP.sql`
 
 ### 2. Configure Environment
@@ -30,18 +30,23 @@ Copy `.env.local` and fill in your Supabase credentials:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+SUPABASE_SECRET_KEY=your-service-role-key
+ADMIN_PASSWORD=your-admin-password
 ```
+
+`ADMIN_PASSWORD` has no fallback in code; `/admin` will error if it is missing.
 
 ### 3. Install & Run
 
 ```bash
-# Install dependencies
-npm install
+# Install dependencies (--legacy-peer-deps resolves the vitest/@types/node peer range)
+npm install --legacy-peer-deps
 
 # Run development server
 npm run dev
+
+# Run tests
+npm test
 ```
 
 Open [http://localhost:3000](http://localhost:3000) to see the app.
@@ -54,39 +59,52 @@ happyfries/
 │   └── happy-fries-logo.jpg      # Brand logo
 ├── src/
 │   ├── app/
+│   │   ├── admin/
+│   │   │   └── page.tsx          # Password-gated winners view
 │   │   ├── api/
-│   │   │   ├── login/route.ts    # Login API (phone + email)
-│   │   │   ├── spin/route.ts     # Spin wheel API
-│   │   │   └── admin/numbers/route.ts  # Admin API
+│   │   │   ├── admin/login/route.ts # Admin password check + cookie
+│   │   │   ├── register/route.ts # Registration (phone + Gmail)
+│   │   │   └── spin/route.ts     # Spin wheel API (atomic, once-only)
+│   │   ├── spin/
+│   │   │   └── page.tsx          # Guarded spin page
 │   │   ├── globals.css           # Global styles + brand theme
 │   │   ├── layout.tsx            # Root layout
-│   │   └── page.tsx              # Home page
+│   │   └── page.tsx              # Landing / registration page
 │   ├── components/
-│   │   ├── GamePage.tsx          # Main game component
-│   │   ├── LoginForm.tsx         # Phone + email login form
-│   │   └── SpinWheel.tsx         # Animated spin wheel
+│   │   ├── AdminLoginForm.tsx    # Admin password form
+│   │   ├── SpinWheelContainer.tsx # Client spin wheel
+│   │   ├── WinResultCard.tsx     # Result display for returning winners
+│   │   └── WinnersTable.tsx      # Admin winners table with search
 │   └── lib/
-│       ├── supabase.ts           # Supabase client & functions
-│       └── utils.ts              # Utility functions
+│       ├── admin-auth.ts         # Constant-time password check + admin cookie
+│       ├── auth.ts               # Signed participant cookie
+│       ├── cookie.ts             # Shared cookie names
+│       ├── discount.ts           # Weighted selection + landing angle
+│       ├── email.ts              # Gmail canonicalization
+│       ├── phone.ts              # Nepali phone normalization
+│       └── supabase.ts           # Supabase client (service role)
 ├── SUPABASE_SETUP.sql            # Database schema
-├── .env.local                    # Environment variables
+├── .env.example                  # Environment template
 └── package.json
 ```
 
 ## Database Schema
 
-The `phone_numbers` table stores:
+The `participants` table stores one row per registered phone + Gmail pair:
 
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | UUID | Primary key |
-| `phone_number` | TEXT | Unique phone number |
-| `email` | TEXT | User's email (nullable) |
-| `created_at` | TIMESTAMPTZ | Account creation time |
-| `spins_used` | INTEGER | Total spins used |
-| `last_spin_at` | TIMESTAMPTZ | Last spin timestamp |
-| `discounts_won` | INTEGER[] | Array of discount percentages won |
-| `updated_at` | TIMESTAMPTZ | Last update timestamp |
+| `phone` | TEXT | Unique canonical Nepali mobile |
+| `email` | TEXT | Unique canonical Gmail |
+| `country_code` | TEXT | `+977` when registered with the country prefix, else `NULL` |
+| `discount` | INTEGER | Assigned discount percentage (`NULL` until spun) |
+| `spun_at` | TIMESTAMPTZ | Spin timestamp (`NULL` until spun) |
+| `created_at` | TIMESTAMPTZ | Registration time |
+| `updated_at` | TIMESTAMPTZ | Last update time |
+
+Row Level Security (RLS) is enabled with access limited to the service role policy.
+All access goes through server routes using the `SUPABASE_SECRET_KEY` (service role).
 
 ## Wheel Probabilities
 
@@ -103,30 +121,23 @@ The `phone_numbers` table stores:
 | 45% | 2 | ~2% |
 | 50% | 1 | ~1% |
 
-## Admin Access
+## How it works
 
-View all registered users and their discounts:
+1. A visitor enters a Nepali mobile (10 digits starting `97`/`98`; spaces, dashes and `+977`/`977` tolerated) and a `@gmail.com` address.
+2. Phone and Gmail are canonicalized (dots and `+tag` stripped from Gmail; country prefix stripped from phone). If either already belongs to a participant, registration fails with a generic "already used" error that reveals nothing.
+3. On success a `participants` row is created with `discount = NULL` and `spun_at = NULL`, a signed HttpOnly cookie is set, and the visitor is redirected to `/spin`.
+4. `/spin` is guarded server-side: without a valid cookie it redirects back to `/`.
+5. When the visitor spins, the server assigns a discount once, atomically (repeat and concurrent requests never assign twice), using the weights above.
+6. The wheel only animates after the discount is known, spins for 5 seconds, then stops with the pointer on the exact assigned segment. The result shows "X% OFF" and nothing else.
+7. Refreshing or returning with the same phone + Gmail shows the same discount with no spin button. An unspun registered pair can return later and still spin once.
 
-```
-GET /api/admin/numbers?secret=happyfries-admin-2024
-```
+## Admin panel
 
-Change the `ADMIN_SECRET` in `.env.local` for production.
-
-## Brand Colors
-
-The app uses a custom HappyFries color palette:
-
-- **Light Yellow**: `#FEF08A` (5% segment)
-- **Yellow**: `#FDE047` (10% segment)
-- **Gold**: `#FACC15` (15% segment)
-- **Amber**: `#F59E0B` (20% segment, primary brand)
-- **Orange**: `#F97316` (25% segment)
-- **Light Orange**: `#FB923C` (30% segment)
-- **Red**: `#EF4444` (35% segment)
-- **Light Red**: `#F87171` (40% segment)
-- **Dark Red**: `#DC2626` (45% segment)
-- **Deep Red**: `#B91C1C` (50% segment)
+`/admin` is gated by `ADMIN_PASSWORD` (constant-time comparison, no fallback). A successful
+login sets a signed HttpOnly admin cookie; the page then lists spun participants with their
+phone, Gmail, discount and spin time, with client-side search by phone or Gmail. The view is
+read-only: no edit, delete, export or logout. In the table, phones show as `(+977) <digits>`
+only when the participant originally included the country code; otherwise plain 10 digits.
 
 ## Deployment
 

@@ -61,7 +61,9 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.json" />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col bg-happyfries-canvas text-[#1f160e] antialiased">
+        {children}
+      </body>
     </html>
   );
 }
