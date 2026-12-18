@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { normalizePhone } from '@/lib/phone';
-import { canonicalizeGmail } from '@/lib/email';
+import { normalizeName } from '@/lib/name';
 import {
-  findParticipantByPhoneOrEmail,
+  findParticipantByPhone,
   createParticipant,
 } from '@/lib/supabase';
 import { setParticipantCookie } from '@/lib/auth';
@@ -10,9 +10,9 @@ import { setParticipantCookie } from '@/lib/auth';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { phone: rawPhone, email: rawEmail } = body as {
+    const { phone: rawPhone, name: rawName } = body as {
       phone?: string;
-      email?: string;
+      name?: string;
     };
 
     // Validate and canonicalize phone.
@@ -25,41 +25,34 @@ export async function POST(request: Request) {
     }
     const phone = phoneResult.phone;
 
-    // Validate and canonicalize Gmail.
-    const emailResult = canonicalizeGmail(rawEmail ?? '');
-    if ('error' in emailResult) {
+    // Validate and normalize name.
+    const nameResult = normalizeName(rawName ?? '');
+    if ('error' in nameResult) {
       return NextResponse.json(
-        { error: emailResult.error.message },
+        { error: nameResult.error.message },
         { status: 400 }
       );
     }
-    const email = emailResult.email;
+    const name = nameResult.name;
 
-    // Look for existing participant by phone and/or email.
-    const found = await findParticipantByPhoneOrEmail(phone, email);
-
-    let participant;
-    switch (found.kind) {
-      case 'none':
+    // One phone number = one participant. Returning visitors resume the same
+    // record (keeping their original name) and get no extra spin.
+    let participant = await findParticipantByPhone(phone);
+    if (!participant) {
+      try {
         participant = await createParticipant(
           phone,
-          email,
+          name,
           phoneResult.countryCode ?? undefined
         );
-        break;
-      case 'exact':
-        // Same phone + Gmail already registered: treat as an existing
-        // registered participant (return them to the spin page).
-        participant = found.participant;
-        break;
-      case 'phoneOnly':
-      case 'emailOnly':
-      case 'bothPartial':
-        // Any partial collision reveals nothing about the existing record.
-        return NextResponse.json(
-          { error: 'This phone number or Gmail has already been used.' },
-          { status: 409 }
-        );
+      } catch (err) {
+        // Concurrent registration for the same phone: reload the winner row.
+        const code = (err as { code?: string } | null)?.code;
+        if (code === '23505') {
+          participant = await findParticipantByPhone(phone);
+        }
+        if (!participant) throw err;
+      }
     }
 
     const response = NextResponse.json({ ok: true });

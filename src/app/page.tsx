@@ -3,14 +3,14 @@
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Smartphone, Mail, ArrowRight, ShieldCheck, AlertCircle, RotateCw } from 'lucide-react';
+import { Smartphone, User, ArrowRight, ShieldCheck, AlertCircle, RotateCw } from 'lucide-react';
 import { normalizePhone } from '@/lib/phone';
-import { canonicalizeGmail } from '@/lib/email';
+import { normalizeName } from '@/lib/name';
 
 export default function Home() {
   const router = useRouter();
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -26,9 +26,9 @@ export default function Home() {
       return;
     }
 
-    const emailResult = canonicalizeGmail(email);
-    if ('error' in emailResult) {
-      setError(emailResult.error.message);
+    const nameResult = normalizeName(name);
+    if ('error' in nameResult) {
+      setError(nameResult.error.message);
       setIsLoading(false);
       return;
     }
@@ -39,7 +39,7 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: phoneResult.phone,
-          email: emailResult.email,
+          name: nameResult.name,
           countryCode: phoneResult.countryCode,
         }),
       });
@@ -127,27 +127,27 @@ export default function Home() {
 
           <div>
             <label
-              htmlFor="email"
+              htmlFor="name"
               className="mb-1.5 block text-xs sm:text-sm font-semibold text-stone-700"
             >
-              Gmail Address
+              Your Name
             </label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
               <input
-                id="email"
-                type="email"
-                inputMode="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@gmail.com"
+                id="name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+                maxLength={80}
                 className="w-full rounded-xl border border-stone-300/90 bg-white/90 py-3.5 pl-10 pr-4 text-base font-medium text-stone-900 placeholder:text-stone-400 shadow-xs transition-all focus:border-amber-500 focus:bg-white focus:ring-4 focus:ring-amber-500/15 outline-none"
                 disabled={isLoading}
-                autoComplete="email"
+                autoComplete="name"
               />
             </div>
             <p className="mt-1.5 text-[11px] sm:text-xs text-stone-500">
-              Only @gmail.com addresses accepted. Dots and +tags are normalized.
+              We&apos;ll use this name to send your prize SMS.
             </p>
           </div>
 
@@ -173,7 +173,7 @@ export default function Home() {
 
           <p className="pt-1 flex items-center justify-center gap-1.5 text-center text-[11px] sm:text-xs text-stone-500">
             <ShieldCheck className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-            One spin per phone + Gmail pair. Assigned once.
+            One spin per phone number. Assigned once.
           </p>
         </form>
       </div>

@@ -27,8 +27,8 @@ export default async function AdminPage() {
   const participants = await getWinners();
   const views: WinnerView[] = participants.map((w) => ({
     phone: formatPhone(w.phone, w.countryCode),
-    email: w.email,
-    discount: w.discount as number,
+    name: w.name,
+    offer: w.offer as string,
     spunAt: w.spun_at as string,
   }));
 

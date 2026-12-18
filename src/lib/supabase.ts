@@ -1,12 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
-import { DISCOUNT_SEGMENTS } from './discount';
+import { getSegmentByOffer } from './offers';
 
 export interface Participant {
   id: string;
   phone: string;
-  email: string;
+  name: string;
   countryCode: string | null;
-  discount: number | null;
+  offer: string | null;
   spun_at: string | null;
   created_at: string;
   updated_at: string;
@@ -32,9 +32,9 @@ function mapParticipant(row: Record<string, unknown>): Participant {
   return {
     id: row.id as string,
     phone: row.phone as string,
-    email: row.email as string,
+    name: row.name as string,
     countryCode: (row.country_code as string) ?? null,
-    discount: (row.discount as number) ?? null,
+    offer: (row.offer as string) ?? null,
     spun_at: row.spun_at as string | null,
     created_at: row.created_at as string,
     updated_at: row.updated_at as string,
@@ -42,59 +42,23 @@ function mapParticipant(row: Record<string, unknown>): Participant {
 }
 
 /**
- * Look up a participant by phone and/or email.
- *
- * Returns:
- *  - { kind: 'exact', participant } when one row matches both phone and email
- *  - { kind: 'phoneOnly', participant } when only phone matches (different email)
- *  - { kind: 'emailOnly', participant } when only email matches (different phone)
- *  - { kind: 'bothPartial', phoneParticipant, emailParticipant } when phone and
- *    email each match a different participant
- *  - { kind: 'none' } when neither matches
- *
- * The caller must not reveal which field collided; all collision kinds map to
- * the same generic "already used" error.
+ * Look up a participant by their unique Nepali mobile number.
+ * Returns null when no row matches.
  */
-export async function findParticipantByPhoneOrEmail(
-  phone: string,
-  email: string
-): Promise<
-  | { kind: 'none' }
-  | { kind: 'exact'; participant: Participant }
-  | { kind: 'phoneOnly'; participant: Participant }
-  | { kind: 'emailOnly'; participant: Participant }
-  | { kind: 'bothPartial'; phoneParticipant: Participant; emailParticipant: Participant }
-> {
-  const [phoneRes, emailRes] = await Promise.all([
-    supabase.from(TABLE_NAME).select('*').eq('phone', phone).maybeSingle(),
-    supabase.from(TABLE_NAME).select('*').eq('email', email).maybeSingle(),
-  ]);
+export async function findParticipantByPhone(phone: string): Promise<Participant | null> {
+  const { data, error } = await supabase
+    .from(TABLE_NAME)
+    .select('*')
+    .eq('phone', phone)
+    .maybeSingle();
 
-  if (phoneRes.error) throw phoneRes.error;
-  if (emailRes.error) throw emailRes.error;
-
-  const phoneParticipant = phoneRes.data ? mapParticipant(phoneRes.data) : null;
-  const emailParticipant = emailRes.data ? mapParticipant(emailRes.data) : null;
-
-  if (!phoneParticipant && !emailParticipant) return { kind: 'none' };
-  if (phoneParticipant && emailParticipant) {
-    if (phoneParticipant.id === emailParticipant.id) {
-      return { kind: 'exact', participant: phoneParticipant };
-    }
-    return {
-      kind: 'bothPartial',
-      phoneParticipant,
-      emailParticipant,
-    };
-  }
-  if (phoneParticipant) return { kind: 'phoneOnly', participant: phoneParticipant };
-  // emailParticipant must be non-null here (handled above).
-  return { kind: 'emailOnly', participant: emailParticipant! };
+  if (error) throw error;
+  return data ? mapParticipant(data) : null;
 }
 
 export async function createParticipant(
   phone: string,
-  email: string,
+  name: string,
   countryCode?: string
 ): Promise<Participant> {
   const now = new Date().toISOString();
@@ -102,9 +66,9 @@ export async function createParticipant(
     .from(TABLE_NAME)
     .insert({
       phone,
-      email,
+      name,
       country_code: countryCode ?? null,
-      discount: null,
+      offer: null,
       spun_at: null,
       created_at: now,
       updated_at: now,
@@ -128,14 +92,14 @@ export async function getParticipant(id: string): Promise<Participant | null> {
 }
 
 /**
- * Return winners only: participants with a discount and a spin time,
-   newest spin first.
+ * Return winners only: participants with an assigned offer and a spin time,
+ * newest spin first.
  */
 export async function getWinners(): Promise<Participant[]> {
   const { data, error } = await supabase
     .from(TABLE_NAME)
     .select('*')
-    .not('discount', 'is', null)
+    .not('offer', 'is', null)
     .not('spun_at', 'is', null)
     .order('spun_at', { ascending: false });
 
@@ -144,21 +108,22 @@ export async function getWinners(): Promise<Participant[]> {
 }
 
 /**
- * Atomically assign a discount to a participant exactly once.
- * Returns the assigned discount and label, or null if the participant already
- * spun (spun_at is not null).
+ * Atomically assign an offer to a participant exactly once.
+ * Returns the assigned offer, or null if the participant already spun
+ * (spun_at is not null).
  */
 export async function assignSpin(
   id: string,
-  discount: number
-): Promise<{ discount: number; label: string } | null> {
-  const now = new Date().toISOString();
-  const segment = DISCOUNT_SEGMENTS.find((s) => s.discount === discount);
-  if (!segment) throw new Error(`Unknown discount: ${discount}`);
+  offer: string
+): Promise<{ offer: string } | null> {
+  if (!getSegmentByOffer(offer)) {
+    throw new Error(`Unknown prize offer: ${offer}`);
+  }
 
+  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from(TABLE_NAME)
-    .update({ discount, spun_at: now, updated_at: now })
+    .update({ offer, spun_at: now, updated_at: now })
     .eq('id', id)
     .is('spun_at', null)
     .select()
@@ -171,5 +136,5 @@ export async function assignSpin(
   }
   if (!data) return null; // already spun (no row matched the spun_at IS NULL filter)
 
-  return { discount: data.discount as number, label: segment.label };
+  return { offer: data.offer as string };
 }

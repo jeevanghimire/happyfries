@@ -69,8 +69,8 @@ async function SpinView({
       </header>
 
       <div className="flex flex-1 flex-col items-center justify-center py-3 sm:py-4">
-        {alreadySpun && participant.discount != null ? (
-          <WinResultCard discount={participant.discount} />
+        {alreadySpun && participant.offer != null ? (
+          <WinResultCard offer={participant.offer} />
         ) : (
           <SpinWheelContainer />
         )}
