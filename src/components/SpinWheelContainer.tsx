@@ -606,7 +606,7 @@ export default function SpinWheelContainer() {
               </p>
               <div className="mt-2 flex items-center justify-center gap-3">
                 <a
-                  href="https://nirmalkharal.dev/"
+                  href="https://www.instagram.com/happy.fries_"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
@@ -616,7 +616,7 @@ export default function SpinWheelContainer() {
                   <FaInstagram className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <a
-                  href="https://nirmalkharal.dev/"
+                  href="https://www.tiktok.com/@happy.fries82"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"
@@ -626,7 +626,7 @@ export default function SpinWheelContainer() {
                   <FaTiktok className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <a
-                  href="https://nirmalkharal.dev/"
+                  href="https://www.facebook.com/share/1AEF26vztT/"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"
