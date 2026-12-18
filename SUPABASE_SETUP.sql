@@ -8,9 +8,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE TABLE IF NOT EXISTS participants (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     phone TEXT UNIQUE NOT NULL,
-    email TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
     country_code TEXT,
-    discount INTEGER,
+    offer TEXT,
     spun_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -18,7 +18,6 @@ CREATE TABLE IF NOT EXISTS participants (
 
 -- Create indexes for faster lookups
 CREATE INDEX IF NOT EXISTS idx_participants_phone ON participants(phone);
-CREATE INDEX IF NOT EXISTS idx_participants_email ON participants(email);
 
 -- Enable Row Level Security (RLS)
 ALTER TABLE participants ENABLE ROW LEVEL SECURITY;

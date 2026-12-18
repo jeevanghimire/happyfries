@@ -60,10 +60,26 @@ const mockFrom = vi.hoisted(() =>
     const q = new MockQuery();
     if (table === 'participants') {
       q.rows = [
-        { id: 'exact-id', phone: '9841234567', email: 'user@gmail.com', discount: null, spun_at: null },
-        { id: 'phone-id', phone: '9841234567', email: 'other@gmail.com', discount: null, spun_at: null },
-        { id: 'email-id', phone: '9700000000', email: 'user@gmail.com', discount: null, spun_at: null },
-        { id: 'spun-id', phone: '9711111111', email: 'spun@gmail.com', discount: 25, spun_at: '2026-01-01T00:00:00Z' },
+        {
+          id: 'existing-id',
+          phone: '9841234567',
+          name: 'Sita',
+          country_code: null,
+          offer: null,
+          spun_at: null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'spun-id',
+          phone: '9711111111',
+          name: 'Ram',
+          country_code: null,
+          offer: '20% off',
+          spun_at: '2026-01-01T00:00:00Z',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
       ];
     }
     return q;
@@ -77,49 +93,40 @@ vi.mock('@supabase/supabase-js', () => ({
 }));
 
 import {
-  findParticipantByPhoneOrEmail,
+  findParticipantByPhone,
   createParticipant,
   getParticipant,
   assignSpin,
 } from './supabase';
 
-describe('findParticipantByPhoneOrEmail', () => {
-  it('returns none when neither matches', async () => {
-    const result = await findParticipantByPhoneOrEmail('9912345678', 'nobody@gmail.com');
-    expect(result.kind).toBe('none');
+describe('findParticipantByPhone', () => {
+  it('returns null when no phone matches', async () => {
+    const result = await findParticipantByPhone('9912345678');
+    expect(result).toBeNull();
   });
 
-  it('returns exact when both match the same row', async () => {
-    const result = await findParticipantByPhoneOrEmail('9841234567', 'user@gmail.com');
-    expect(result.kind).toBe('exact');
-    if (result.kind === 'exact') expect(result.participant.id).toBe('exact-id');
-  });
-
-  it('returns phoneOnly when only phone matches', async () => {
-    const result = await findParticipantByPhoneOrEmail('9841234567', 'different@gmail.com');
-    expect(result.kind).toBe('phoneOnly');
-  });
-
-  it('returns emailOnly when only email matches', async () => {
-    const result = await findParticipantByPhoneOrEmail('9900000000', 'user@gmail.com');
-    expect(result.kind).toBe('emailOnly');
+  it('returns the participant when the phone matches', async () => {
+    const result = await findParticipantByPhone('9841234567');
+    expect(result?.id).toBe('existing-id');
+    expect(result?.name).toBe('Sita');
   });
 });
 
 describe('createParticipant', () => {
-  it('inserts a participant with null discount and spun_at', async () => {
-    const participant = await createParticipant('9822222222', 'new@gmail.com');
+  it('inserts a participant with name and null offer/spun_at', async () => {
+    const participant = await createParticipant('9822222222', 'Sita Devi');
     expect(participant.phone).toBe('9822222222');
-    expect(participant.email).toBe('new@gmail.com');
-    expect(participant.discount).toBeNull();
+    expect(participant.name).toBe('Sita Devi');
+    expect(participant.offer).toBeNull();
     expect(participant.spun_at).toBeNull();
   });
 });
 
 describe('getParticipant', () => {
   it('returns a participant by id', async () => {
-    const p = await getParticipant('exact-id');
-    expect(p?.id).toBe('exact-id');
+    const p = await getParticipant('existing-id');
+    expect(p?.id).toBe('existing-id');
+    expect(p?.name).toBe('Sita');
   });
 
   it('returns null for unknown id', async () => {
@@ -129,14 +136,17 @@ describe('getParticipant', () => {
 });
 
 describe('assignSpin', () => {
-  it('assigns a discount once when not yet spun', async () => {
-    const result = await assignSpin('exact-id', 20);
-    expect(result?.discount).toBe(20);
-    expect(result?.label).toBe('20% OFF');
+  it('assigns an offer once when not yet spun', async () => {
+    const result = await assignSpin('existing-id', 'Buy 1 Get 1');
+    expect(result?.offer).toBe('Buy 1 Get 1');
   });
 
   it('returns null when already spun (atomic, once-only)', async () => {
-    const result = await assignSpin('spun-id', 10);
+    const result = await assignSpin('spun-id', '10% off');
     expect(result).toBeNull();
+  });
+
+  it('rejects an unknown offer', async () => {
+    await expect(assignSpin('existing-id', 'Mystery prize')).rejects.toThrow();
   });
 });

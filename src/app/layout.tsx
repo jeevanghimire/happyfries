@@ -14,13 +14,13 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://happyfries.com'),
-  title: "HappyFries - Spin & Win Discounts! 🍟",
-  description: "Enter your phone number and email, spin the wheel, and win up to 50% off at HappyFries!",
+  title: "HappyFries - Spin & Win Prizes! 🍟",
+  description: "Enter your phone number and name, spin the wheel, and win a HappyFries prize!",
   keywords: ["happyfries", "discounts", "spin wheel", "coupons", "food deals", "fries"],
   authors: [{ name: "HappyFries" }],
   openGraph: {
-    title: "HappyFries - Spin & Win Discounts!",
-    description: "Enter your phone number and email, spin the wheel, and win up to 50% off!",
+    title: "HappyFries - Spin & Win Prizes!",
+    description: "Enter your phone number and name, spin the wheel, and win a prize!",
     type: "website",
     locale: "en_US",
     siteName: "HappyFries",
@@ -35,8 +35,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "HappyFries - Spin & Win Discounts!",
-    description: "Enter your phone number and email, spin the wheel, and win up to 50% off!",
+    title: "HappyFries - Spin & Win Prizes!",
+    description: "Enter your phone number and name, spin the wheel, and win a prize!",
     images: ["/happy-fries-logo.jpg"],
   },
   robots: "index, follow",

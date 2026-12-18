@@ -1,41 +1,40 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { RotateCw, Sparkles, AlertCircle, PartyPopper, CheckCircle2, X } from 'lucide-react';
-import { DISCOUNT_SEGMENTS } from '@/lib/discount';
+import {
+  RotateCw,
+  Sparkles,
+  AlertCircle,
+  PartyPopper,
+  CheckCircle2,
+  X,
+} from 'lucide-react';
+import { FaInstagram, FaTiktok, FaFacebook } from 'react-icons/fa6';
+import { PRIZE_SEGMENTS, PRIZE_SPANS } from '@/lib/offers';
 
 interface VisualSlice {
-  discount: number;
+  offer: string;
   fill: string;
   startDeg: number;
   endDeg: number;
   centerDeg: number;
-  labelMode: 'top-horizontal' | 'radial-right' | 'radial-left';
+  labelLines: string[];
   fontSize: number;
   labelRadius: number;
+  path: string;
 }
 
-// Wheel geometry & rainbow palette directly modeled after the reference wheel:
-// Narrower vivid red 50% jackpot wedge at 12 o'clock (24°), and 9 vibrant slices (37.33° each)
-// sweeping clockwise from 5% through 45% with crisp dark dividers and chunky upright-readable text.
-const JACKPOT_SPAN = 24;
-const OTHER_SPAN = (360 - JACKPOT_SPAN) / 9; // 37.3333...°
-
-const RAW_SLICES: ReadonlyArray<{
-  discount: number;
-  fill: string;
-  span: number;
-}> = [
-  { discount: 50, fill: '#FA1414', span: JACKPOT_SPAN }, // Vivid red (top 12 o'clock)
-  { discount: 5, fill: '#FF4E00', span: OTHER_SPAN },    // Tangerine-red
-  { discount: 10, fill: '#FF7D00', span: OTHER_SPAN },   // Bright orange
-  { discount: 15, fill: '#FFD400', span: OTHER_SPAN },   // Golden yellow
-  { discount: 20, fill: '#2FC81E', span: OTHER_SPAN },   // Arcade green
-  { discount: 25, fill: '#00C2FF', span: OTHER_SPAN },   // Sky cyan
-  { discount: 30, fill: '#0062FF', span: OTHER_SPAN },   // Royal blue
-  { discount: 35, fill: '#6B11EE', span: OTHER_SPAN },   // Deep purple
-  { discount: 40, fill: '#FF128C', span: OTHER_SPAN },   // Hot pink
-  { discount: 45, fill: '#B012F7', span: OTHER_SPAN },   // Bright violet
+// Wheel geometry & vivid rainbow palette matching the reference wheel UI.
+// Slice size is proportional to each offer's sliceWeight from PRIZE_SEGMENTS;
+// landing odds use landingWeight separately.
+const SLICE_COLORS = [
+  '#FF7D00', // Bright orange
+  '#FFD400', // Golden yellow
+  '#2FC81E', // Arcade green
+  '#00C2FF', // Sky cyan
+  '#0062FF', // Royal blue
+  '#6B11EE', // Deep purple
+  '#FA1414', // Vivid red
 ];
 
 const WHEEL_CENTER = 210;
@@ -50,7 +49,7 @@ const CONFETTI_PIECES = [
   { left: '40%', delay: '50ms', color: 'bg-yellow-300' },
   { left: '56%', delay: '160ms', color: 'bg-red-500' },
   { left: '72%', delay: '80ms', color: 'bg-amber-500' },
-  { left: '88%', delay: '130ms', color: 'bg-orange-400' },
+  { left: '88%', delay: '130ms', color: 'bg-amber-400' },
 ];
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -79,40 +78,50 @@ function createWedgePath(
   ].join(' ');
 }
 
-const VISUAL_SLICES: readonly (VisualSlice & { path: string })[] = (() => {
-  let cursor = -JACKPOT_SPAN / 2; // center 50% at 0° (12 o'clock)
-  return RAW_SLICES.map((raw) => {
-    const startDeg = cursor;
-    const endDeg = cursor + raw.span;
-    const centerDeg = (startDeg + endDeg) / 2;
-    cursor = endDeg;
+function wrapOffer(offer: string, maxChars = 16): string[] {
+  if (offer.length <= maxChars) return [offer];
+  const words = offer.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (next.length > maxChars && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
 
-    const normalizedCenter = ((centerDeg % 360) + 360) % 360;
-    const labelMode: VisualSlice['labelMode'] =
-      raw.discount === 50
-        ? 'top-horizontal'
-        : normalizedCenter <= 180
-        ? 'radial-right'
-        : 'radial-left';
+const VISUAL_SLICES: readonly VisualSlice[] = PRIZE_SPANS.map((span, index) => {
+  const centerDeg = ((span.center % 360) + 360) % 360;
+  const labelLines = wrapOffer(span.offer);
+  return {
+    offer: span.offer,
+    fill: SLICE_COLORS[index % SLICE_COLORS.length],
+    startDeg: span.start,
+    endDeg: span.end,
+    centerDeg,
+    labelLines,
+    fontSize: labelLines.length === 1 ? 16 : labelLines.length === 2 ? 13 : 11,
+    labelRadius: labelLines.length > 1 ? 118 : 112,
+    path: createWedgePath(
+      WHEEL_CENTER,
+      WHEEL_CENTER,
+      WHEEL_SLICE_R,
+      span.start,
+      span.end
+    ),
+  };
+});
 
-    return {
-      discount: raw.discount,
-      fill: raw.fill,
-      startDeg,
-      endDeg,
-      centerDeg: normalizedCenter,
-      labelMode,
-      fontSize: raw.discount === 50 ? 22 : 28,
-      labelRadius: raw.discount === 50 ? 132 : 114,
-      path: createWedgePath(WHEEL_CENTER, WHEEL_CENTER, WHEEL_SLICE_R, startDeg, endDeg),
-    };
-  });
-})();
+const SLICE_COLOR_MAP = new Map(VISUAL_SLICES.map((s) => [s.offer, s.fill]));
 
-const SLICE_COLOR_MAP = new Map(VISUAL_SLICES.map((s) => [s.discount, s.fill]));
-
-function getVisualLandingAngle(discount: number): number | null {
-  const slice = VISUAL_SLICES.find((s) => s.discount === discount);
+function getVisualLandingAngle(offer: string): number | null {
+  const slice = VISUAL_SLICES.find((s) => s.offer === offer);
   if (!slice) return null;
   return ((360 - slice.centerDeg) % 360 + 360) % 360;
 }
@@ -122,13 +131,12 @@ export default function SpinWheelContainer() {
   const [isRequesting, setIsRequesting] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [revealedResult, setRevealedResult] = useState<{
-    discount: number;
-    label: string;
+    offer: string;
   } | null>(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [error, setError] = useState('');
 
-  const pendingResultRef = useRef<{ discount: number; label: string } | null>(null);
+  const pendingResultRef = useRef<{ offer: string } | null>(null);
   const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const revealPending = useCallback(() => {
@@ -170,7 +178,7 @@ export default function SpinWheelContainer() {
     setIsRequesting(true);
 
     try {
-      // Do not move the wheel until the server assigns the discount.
+      // Do not move the wheel until the server assigns the prize.
       const response = await fetch('/api/spin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -182,17 +190,14 @@ export default function SpinWheelContainer() {
       }
 
       const data = await response.json();
-      if (!data || data.discount == null) {
+      if (!data || typeof data.offer !== 'string' || data.offer === '') {
         throw new Error('Unexpected response from server.');
       }
 
-      const assigned = {
-        discount: data.discount as number,
-        label: (data.label as string) || `${data.discount}% OFF`,
-      };
+      const assigned = { offer: data.offer as string };
 
       const visualLanding =
-        getVisualLandingAngle(assigned.discount) ??
+        getVisualLandingAngle(assigned.offer) ??
         (typeof data.landingAngle === 'number' ? data.landingAngle : 0);
 
       // Integer full rotations preserve exact alignment under the 12 o'clock pointer.
@@ -244,7 +249,7 @@ export default function SpinWheelContainer() {
           </p>
           <h2 className="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
             {hasSpun
-              ? `You got ${revealedResult.discount}% discount`
+              ? `You won ${revealedResult.offer}`
               : isAnimating
               ? 'Spinning the Wheel…'
               : 'Spin to Win'}
@@ -328,7 +333,7 @@ export default function SpinWheelContainer() {
               viewBox="0 0 420 420"
               className="block h-full w-full"
               role="img"
-              aria-label="HappyFries discount prize wheel with segments from 5% to 50% off"
+              aria-label="HappyFries prize wheel with offers sized by their odds"
             >
               <defs>
                 <linearGradient id="rimBlueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -375,25 +380,21 @@ export default function SpinWheelContainer() {
                 opacity="0.5"
               />
 
-              {/* 10 Rainbow Slices */}
+              {/* Offer slices sized proportionally to weight */}
               {VISUAL_SLICES.map((slice) => {
-                let textTransform: string;
-                let textX = WHEEL_CENTER;
-                let textY = WHEEL_CENTER;
-
-                if (slice.labelMode === 'top-horizontal') {
-                  textY = WHEEL_CENTER - slice.labelRadius;
-                  textTransform = `rotate(${slice.centerDeg} ${WHEEL_CENTER} ${WHEEL_CENTER})`;
-                } else if (slice.labelMode === 'radial-right') {
-                  textX = WHEEL_CENTER + slice.labelRadius;
-                  textTransform = `rotate(${slice.centerDeg - 90} ${WHEEL_CENTER} ${WHEEL_CENTER})`;
-                } else {
-                  textX = WHEEL_CENTER - slice.labelRadius;
-                  textTransform = `rotate(${slice.centerDeg - 270} ${WHEEL_CENTER} ${WHEEL_CENTER})`;
-                }
+                const isLeftHalf = slice.centerDeg > 180;
+                const textX = isLeftHalf
+                  ? WHEEL_CENTER - slice.labelRadius
+                  : WHEEL_CENTER + slice.labelRadius;
+                const textRotate = isLeftHalf
+                  ? slice.centerDeg - 270
+                  : slice.centerDeg - 90;
+                const lineHeight = slice.fontSize * 1.15;
+                const firstOffset =
+                  -((slice.labelLines.length - 1) * lineHeight) / 2;
 
                 return (
-                  <g key={slice.discount}>
+                  <g key={slice.offer}>
                     <path
                       d={slice.path}
                       fill={slice.fill}
@@ -402,20 +403,30 @@ export default function SpinWheelContainer() {
                       strokeLinejoin="round"
                     />
                     <text
-                      x={textX}
-                      y={textY}
                       fill="#FFFFFF"
                       stroke="#060A24"
-                      strokeWidth="4.5"
+                      strokeWidth="4"
                       paintOrder="stroke"
                       fontSize={slice.fontSize}
                       fontWeight="900"
                       textAnchor="middle"
                       dominantBaseline="central"
-                      transform={textTransform}
-                      style={{ letterSpacing: '-0.03em' }}
+                      transform={`rotate(${textRotate} ${WHEEL_CENTER} ${WHEEL_CENTER})`}
+                      style={{ letterSpacing: '-0.02em' }}
                     >
-                      {slice.discount}%
+                      {slice.labelLines.map((line, lineIndex) => (
+                        <tspan
+                          key={lineIndex}
+                          x={textX}
+                          y={
+                            WHEEL_CENTER +
+                            firstOffset +
+                            lineIndex * lineHeight
+                          }
+                        >
+                          {line}
+                        </tspan>
+                      ))}
                     </text>
                   </g>
                 );
@@ -486,22 +497,22 @@ export default function SpinWheelContainer() {
               className="touch-target flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 px-6 py-3.5 text-sm sm:text-base font-extrabold text-white shadow-lg shadow-orange-500/25 transition-all hover:brightness-105 active:scale-[0.98]"
             >
               <PartyPopper className="h-4 w-4 sm:h-5 sm:w-5" />
-              View Result ({revealedResult.discount}% OFF)
+              View Result
             </button>
           )}
         </div>
 
         {/* Minimal Inline Prize Legend */}
         <div
-          className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2 text-[11px] sm:text-xs font-semibold text-stone-600"
+          className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-2 text-[10px] sm:text-xs font-semibold text-stone-600"
           aria-label="Wheel prize tiers"
         >
-          {DISCOUNT_SEGMENTS.map((seg) => {
-            const color = SLICE_COLOR_MAP.get(seg.discount) ?? '#F59E0B';
-            const isWinner = revealedResult?.discount === seg.discount;
+          {PRIZE_SEGMENTS.map((seg) => {
+            const color = SLICE_COLOR_MAP.get(seg.offer) ?? '#F59E0B';
+            const isWinner = revealedResult?.offer === seg.offer;
             return (
               <span
-                key={seg.discount}
+                key={seg.offer}
                 className={`inline-flex items-center gap-1 transition-opacity ${
                   isWinner
                     ? 'font-extrabold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-2'
@@ -515,7 +526,7 @@ export default function SpinWheelContainer() {
                   style={{ backgroundColor: color }}
                   aria-hidden="true"
                 />
-                {seg.discount}%
+                {seg.offer}
               </span>
             );
           })}
@@ -569,14 +580,16 @@ export default function SpinWheelContainer() {
             </h3>
 
             <div className="my-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 px-5 py-4 text-white shadow-lg shadow-orange-500/25">
-              <p className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                You got {revealedResult.discount}% discount
+              <p className="text-xl sm:text-2xl font-extrabold tracking-tight break-words">
+                You won {revealedResult.offer}!
               </p>
             </div>
 
-            <p className="mb-5 flex items-center justify-center gap-1.5 text-sm font-medium text-stone-600">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-              Your discount has been assigned.
+            <p className="mb-5 flex items-start justify-center gap-1.5 text-sm font-medium text-stone-600">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span>
+                Claim in our opening week at Traffic Chowk, Butwal. We&apos;ll text you the date. See you there.
+              </span>
             </p>
 
             <button
@@ -586,6 +599,44 @@ export default function SpinWheelContainer() {
             >
               Awesome!
             </button>
+
+            <footer className="mt-5 border-t border-stone-200/80 pt-4">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-500">
+                Follow us
+              </p>
+              <div className="mt-2 flex items-center justify-center gap-3">
+                <a
+                  href="https://nirmalkharal.dev/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram"
+                  title="Instagram"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-stone-50 text-stone-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+                >
+                  <FaInstagram className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href="https://nirmalkharal.dev/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="TikTok"
+                  title="TikTok"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-stone-50 text-stone-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+                >
+                  <FaTiktok className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href="https://nirmalkharal.dev/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook"
+                  title="Facebook"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-stone-50 text-stone-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+                >
+                  <FaFacebook className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </div>
+            </footer>
           </div>
         </div>
       )}

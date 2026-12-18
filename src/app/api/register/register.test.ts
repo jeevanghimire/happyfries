@@ -4,7 +4,7 @@ import type { NextResponse } from 'next/server';
 import type { Participant } from '@/lib/supabase';
 
 vi.mock('@/lib/supabase', () => ({
-  findParticipantByPhoneOrEmail: vi.fn(),
+  findParticipantByPhone: vi.fn(),
   createParticipant: vi.fn(),
 }));
 
@@ -12,10 +12,10 @@ vi.mock('@/lib/auth', () => ({
   setParticipantCookie: vi.fn(),
 }));
 
-import { findParticipantByPhoneOrEmail, createParticipant } from '@/lib/supabase';
+import { findParticipantByPhone, createParticipant } from '@/lib/supabase';
 import { setParticipantCookie } from '@/lib/auth';
 
-const mockedFind = vi.mocked(findParticipantByPhoneOrEmail);
+const mockedFind = vi.mocked(findParticipantByPhone);
 const mockedCreate = vi.mocked(createParticipant);
 const mockedSetCookie = vi.mocked(setParticipantCookie) as unknown as ReturnType<typeof vi.fn>;
 
@@ -23,22 +23,11 @@ function jsonBody(obj: unknown) {
   return JSON.stringify(obj);
 }
 
-const newParticipant: Participant = {
-  id: 'new-id',
+const existingParticipant: Participant = {
+  id: 'existing-id',
   phone: '9841234567',
-  email: 'username@gmail.com',
-  discount: null,
-  spun_at: null,
-  countryCode: null,
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
-};
-
-const exactParticipant: Participant = {
-  id: 'exact-id',
-  phone: '9841234567',
-  email: 'user@gmail.com',
-  discount: null,
+  name: 'Sita',
+  offer: null,
   spun_at: null,
   countryCode: null,
   created_at: '2026-01-01T00:00:00Z',
@@ -51,28 +40,33 @@ beforeEach(() => {
 });
 
 describe('POST /api/register', () => {
-  it('registers a new pair and sets the participant cookie', async () => {
-    mockedFind.mockResolvedValue({ kind: 'none' });
-    mockedCreate.mockResolvedValue(newParticipant);
+  it('registers a new phone + name and sets the participant cookie', async () => {
+    mockedFind.mockResolvedValue(null);
+    mockedCreate.mockResolvedValue({
+      ...existingParticipant,
+      id: 'new-id',
+      name: 'Sita Devi',
+      countryCode: '+977',
+    });
 
     const request = new Request('http://localhost/api/register', {
       method: 'POST',
-      body: jsonBody({ phone: '+977 9841-234567', email: 'User.Name@gmail.com' }),
+      body: jsonBody({ phone: '+977 9841-234567', name: '  Sita   Devi  ' }),
     });
     const response = await register(request);
 
     expect(response.status).toBe(200);
     expect((await response.json()).ok).toBe(true);
-    expect(mockedCreate).toHaveBeenCalledWith('9841234567', 'username@gmail.com', '+977');
+    expect(mockedCreate).toHaveBeenCalledWith('9841234567', 'Sita Devi', '+977');
     expect(mockedSetCookie).toHaveBeenCalled();
   });
 
-  it('treats an exact existing pair as already registered', async () => {
-    mockedFind.mockResolvedValue({ kind: 'exact', participant: exactParticipant });
+  it('resumes an existing participant for the same phone without creating a new row', async () => {
+    mockedFind.mockResolvedValue(existingParticipant);
 
     const request = new Request('http://localhost/api/register', {
       method: 'POST',
-      body: jsonBody({ phone: '9841234567', email: 'user@gmail.com' }),
+      body: jsonBody({ phone: '9841234567', name: 'Another Name' }),
     });
     const response = await register(request);
 
@@ -82,57 +76,39 @@ describe('POST /api/register', () => {
     expect(mockedSetCookie).toHaveBeenCalled();
   });
 
-  it('returns generic 409 for phone-only collision', async () => {
-    mockedFind.mockResolvedValue({
-      kind: 'phoneOnly',
-      participant: exactParticipant,
-    });
+  it('reloads the participant when a concurrent insert hits the unique phone constraint', async () => {
+    mockedFind.mockResolvedValueOnce(null).mockResolvedValueOnce(existingParticipant);
+    mockedCreate.mockRejectedValue({ code: '23505' });
 
     const request = new Request('http://localhost/api/register', {
       method: 'POST',
-      body: jsonBody({ phone: '9841234567', email: 'different@gmail.com' }),
+      body: jsonBody({ phone: '9841234567', name: 'Sita' }),
     });
     const response = await register(request);
-    const body = await response.json();
 
-    expect(response.status).toBe(409);
-    expect(body.error).toBe('This phone number or Gmail has already been used.');
-    expect(mockedCreate).not.toHaveBeenCalled();
-  });
-
-  it('returns generic 409 for email-only collision', async () => {
-    mockedFind.mockResolvedValue({
-      kind: 'emailOnly',
-      participant: exactParticipant,
-    });
-
-    const request = new Request('http://localhost/api/register', {
-      method: 'POST',
-      body: jsonBody({ phone: '9811111111', email: 'user@gmail.com' }),
-    });
-    const response = await register(request);
-    const body = await response.json();
-
-    expect(response.status).toBe(409);
-    expect(body.error).toBe('This phone number or Gmail has already been used.');
-    expect(mockedCreate).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(mockedSetCookie).toHaveBeenCalled();
   });
 
   it('rejects invalid phone with 400', async () => {
     const request = new Request('http://localhost/api/register', {
       method: 'POST',
-      body: jsonBody({ phone: '1234567890', email: 'user@gmail.com' }),
+      body: jsonBody({ phone: '1234567890', name: 'Sita' }),
     });
     const response = await register(request);
     expect(response.status).toBe(400);
+    expect(mockedCreate).not.toHaveBeenCalled();
   });
 
-  it('rejects non-gmail email with 400', async () => {
-    const request = new Request('http://localhost/api/register', {
-      method: 'POST',
-      body: jsonBody({ phone: '9841234567', email: 'user@yahoo.com' }),
-    });
-    const response = await register(request);
-    expect(response.status).toBe(400);
+  it('rejects a missing or too-short name with 400', async () => {
+    for (const name of ['', '   ', 'A']) {
+      const request = new Request('http://localhost/api/register', {
+        method: 'POST',
+        body: jsonBody({ phone: '9841234567', name }),
+      });
+      const response = await register(request);
+      expect(response.status).toBe(400);
+    }
+    expect(mockedCreate).not.toHaveBeenCalled();
   });
 });

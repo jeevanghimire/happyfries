@@ -1,7 +1,7 @@
 {
-  "name": "HappyFries - Spin & Win Discounts",
+  "name": "HappyFries - Spin & Win Prizes",
   "short_name": "HappyFries",
-  "description": "Enter your phone number, spin the wheel, and win up to 50% off!",
+  "description": "Enter your phone number and name, spin the wheel, and win a HappyFries prize!",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fffbeb",
@@ -27,7 +27,7 @@
     {
       "name": "Spin the Wheel",
       "short_name": "Spin",
-      "description": "Spin the wheel to win discounts",
+      "description": "Spin the wheel to win a prize",
       "url": "/",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
     }

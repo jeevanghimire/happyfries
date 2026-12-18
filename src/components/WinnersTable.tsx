@@ -6,16 +6,16 @@ import { Trophy, Search, X, Clock } from 'lucide-react';
 
 export interface WinnerView {
   phone: string;
-  email: string;
-  discount: number;
+  name: string;
+  offer: string;
   spunAt: string;
 }
 
-function getDiscountBadgeClasses(discount: number): string {
-  if (discount >= 40) {
+function getOfferBadgeClasses(offer: string): string {
+  if (/^free/i.test(offer)) {
     return 'bg-red-600 text-yellow-200 border-red-700';
   }
-  if (discount >= 25) {
+  if (/%/.test(offer)) {
     return 'bg-orange-100 text-orange-800 border-orange-200';
   }
   return 'bg-amber-100 text-amber-900 border-amber-200';
@@ -34,7 +34,7 @@ export default function WinnersTable({
     return winners.filter(
       (w) =>
         w.phone.toLowerCase().includes(term) ||
-        w.email.toLowerCase().includes(term)
+        w.name.toLowerCase().includes(term)
     );
   }, [winners, search]);
 
@@ -73,7 +73,7 @@ export default function WinnersTable({
         <div className="flex flex-col sm:flex-row justify-between gap-3 py-5">
           <div className="relative flex-1 max-w-md">
             <label htmlFor="search" className="sr-only">
-              Search by phone or Gmail
+              Search by phone or name
             </label>
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <input
@@ -81,7 +81,7 @@ export default function WinnersTable({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search phone or Gmail…"
+              placeholder="Search phone or name…"
               className="w-full rounded-xl border border-stone-300/90 bg-white/90 py-2.5 pl-10 pr-10 text-sm sm:text-base text-stone-900 placeholder:text-stone-400 shadow-xs transition-all focus:border-amber-500 focus:bg-white focus:ring-4 focus:ring-amber-500/15 outline-none"
             />
             {search && (
@@ -127,10 +127,10 @@ export default function WinnersTable({
                       Phone
                     </th>
                     <th className="px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Gmail
+                      Name
                     </th>
                     <th className="px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Discount
+                      Offer
                     </th>
                     <th className="px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-stone-500">
                       Spun at
@@ -140,22 +140,22 @@ export default function WinnersTable({
                 <tbody className="divide-y divide-stone-200/70">
                   {filtered.map((winner, index) => (
                     <tr
-                      key={`${winner.phone}-${winner.email}-${index}`}
+                      key={`${winner.phone}-${winner.name}-${index}`}
                       className="transition-colors hover:bg-amber-50/40"
                     >
                       <td className="px-6 py-4 font-mono text-sm font-medium text-stone-900">
                         {winner.phone}
                       </td>
                       <td className="px-6 py-4 text-sm text-stone-700">
-                        {winner.email}
+                        {winner.name}
                       </td>
                       <td className="px-6 py-4">
                         <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${getDiscountBadgeClasses(
-                            winner.discount
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${getOfferBadgeClasses(
+                            winner.offer
                           )}`}
                         >
-                          {winner.discount}% OFF
+                          {winner.offer}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-xs font-medium text-stone-500">
@@ -171,7 +171,7 @@ export default function WinnersTable({
             <div className="divide-y divide-stone-200/80 border-t border-b border-stone-200/80 md:hidden">
               {filtered.map((winner, index) => (
                 <div
-                  key={`${winner.phone}-${winner.email}-${index}`}
+                  key={`${winner.phone}-${winner.name}-${index}`}
                   className="py-3.5"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -180,15 +180,15 @@ export default function WinnersTable({
                         {winner.phone}
                       </p>
                       <p className="mt-0.5 truncate text-sm text-stone-600">
-                        {winner.email}
+                        {winner.name}
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${getDiscountBadgeClasses(
-                        winner.discount
+                      className={`shrink-0 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${getOfferBadgeClasses(
+                        winner.offer
                       )}`}
                     >
-                      {winner.discount}% OFF
+                      {winner.offer}
                     </span>
                   </div>
                   <p className="mt-2 flex items-center gap-1.5 text-xs text-stone-500">
